@@ -5,6 +5,7 @@
 .env
 .env.local
 .env.*.local
+.env.before-import-*
 
 # Dependencies
 node_modules/

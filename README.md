@@ -66,6 +66,32 @@ docker-compose.yml
    Set `TRADE_API_CLIENT_SECRET` and `BROKER_INTEGRATION_CLIENT_SECRET` in `.env` first. These clients are also included in `keycloak/realm-export.json` for fresh realm imports.
 5. The app is served through Kong on `http://localhost:8000`. Keycloak's admin console is reachable directly on `http://localhost:8080` for user/role management (e.g. assigning the `trader` or `admin` realm role to a new user — the `trading-journal` realm, its client and roles are auto-imported from `keycloak/realm-export.json` on first boot).
 
+## Back up and move to another computer
+
+Export a consistent backup of the journal database, Keycloak database, MinIO objects, and current `.env`:
+
+```sh
+sudo ./scripts/export-data.sh
+```
+
+By default, the script creates a private, timestamped directory under `~/journaling-app-backups/`. You can supply a destination directory, such as a mounted external drive:
+
+```sh
+sudo ./scripts/export-data.sh /mnt/backup-drive/journaling-app-backup
+```
+
+The export briefly stops the Compose services while it archives their volumes, then restarts the services that were running. Keep the resulting backup private: it contains journal data, login data, object files, and credentials, including the key used to decrypt saved broker credentials. Transfer it securely; do not commit it to Git or put it in a public cloud folder.
+
+On the destination computer, install Docker and Compose, clone this repository at the compatible application version, and copy the backup directory to that computer. From the project folder, run:
+
+```sh
+sudo ./scripts/import-data.sh /path/to/journaling-app-backup
+```
+
+Import restores into fresh, Compose-managed volumes, installs the backup's `.env`, and starts the app. It refuses to overwrite existing data volumes. If the destination already has volumes for this app, stop and back them up before deciding how to proceed. If a local `.env` already exists, import saves it as `.env.before-import-TIMESTAMP` before installing the backed-up settings.
+
+The Compose file currently uses Bitnami's archived MinIO image because the former `minio/minio` image is no longer available from Docker Hub. That legacy image is unmaintained; plan to migrate to a supported object-storage image before using this setup for production data.
+
 ## Development notes
 
 - trade-api and frontend Docker images bake the source at build time (no live volume mount) — after changing `trade-api/` or `Frontend/` sources, rebuild the corresponding service:
