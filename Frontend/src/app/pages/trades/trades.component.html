@@ -79,7 +79,7 @@
     <div class="field">
       <label>Screenshots</label>
       <button type="button" class="btn-secondary" (click)="fileInput.click()">+ Add files</button>
-      <input #fileInput type="file" accept="image/*" multiple hidden (change)="onFilesSelected($event)" />
+      <input #fileInput type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden (change)="onFilesSelected($event)" />
       <ul class="pending-files" *ngIf="pendingFiles.length > 0">
         <li *ngFor="let f of pendingFiles; let i = index">
           <span>{{ f.name }}</span>

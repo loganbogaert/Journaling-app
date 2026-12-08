@@ -32,6 +32,8 @@ A self-hosted web app for tracking trading accounts and trades: log entries, exi
 - Kong sits in front of every service. It proxies `/api/*` to `trade-api` and injects an `X-Gateway-Secret` header on the way through.
 - `trade-api` verifies every token itself against Keycloak's JWKS (`trade-api/src/middleware/auth.js`) and rejects any request missing the correct `X-Gateway-Secret` (`trade-api/src/middleware/gateway.js`), so the API is never reachable by skipping Kong.
 - Ownership checks (an account/trade can only be read/edited/deleted by the Keycloak user id that created it) and role checks (`trade-api/src/middleware/requireRole.js`, e.g. `admin` for managing pairs) live in `trade-api`.
+- Picture uploads go through the authenticated API and accept PNG, JPEG, GIF and WebP files up to 10 MiB. Signed view URLs force a safe raster content type even for older objects. Previously issued upload URLs remain usable until they expire (at most one hour).
+- In production, PostgreSQL TLS certificates and hostnames must be verified. Use a publicly trusted certificate or supply the database CA via Node's `NODE_EXTRA_CA_CERTS` environment variable in both API containers, and set `DB_HOST` to a name on the certificate.
 
 ## Project structure
 

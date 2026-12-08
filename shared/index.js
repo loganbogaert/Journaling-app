@@ -82,7 +82,7 @@ function createDatabaseConfig() {
     test: { ...common, database: process.env.DB_NAME_TEST || `${common.database}_test` },
     production: {
       ...common,
-      dialectOptions: { ssl: { require: true, rejectUnauthorized: false } },
+      dialectOptions: { ssl: { require: true, rejectUnauthorized: true } },
     },
   };
 }

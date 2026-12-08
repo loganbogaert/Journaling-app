@@ -137,13 +137,7 @@ export class TradesComponent implements OnInit {
     request.pipe(
       switchMap((trade: Trade) => {
         if (!this.pendingFiles.length) return of(trade);
-        return this.imageService.getUploadUrls(trade.id, this.pendingFiles.length).pipe(
-          switchMap(({ urls }) =>
-            forkJoin(this.pendingFiles.map((file, i) =>
-              this.imageService.uploadFile(urls[i].uploadUrl, file)
-            ))
-          ),
-        );
+        return forkJoin(this.pendingFiles.map((file) => this.imageService.uploadFile(trade.id, file)));
       }),
     ).subscribe({
       next: () => this.isEdit && this.tradeId

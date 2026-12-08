@@ -1,6 +1,7 @@
 'use strict';
 
 const Minio = require('minio');
+const { randomUUID } = require('crypto');
 
 // Fixed region avoids the SDK's automatic getBucketRegion lookup, which requires
 // actually connecting to `endPoint` — that call fails when MINIO_PUBLIC_ENDPOINT
@@ -47,14 +48,18 @@ const toGatewayUrl = (presignedUrl) => {
   return parsed.toString();
 }
 
-exports.createUrls = async (req, res, next) => {
+exports.upload = async (req, res, next) => {
   try {
-    const { tradeId } = req.params;
-    const { count } = req.body;
-
-    const parsedCount = Number(count);
-    if (!Number.isInteger(parsedCount) || parsedCount <= 0) {
-      return res.status(400).json({ message: `Invalid "count": expected a positive integer, got ${JSON.stringify(count)}` });
+    const image = req.body;
+    const type = req.headers['content-type']?.split(';')[0].trim().toLowerCase();
+    const signatures = {
+      'image/png': (data) => data.length >= 8 && data.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')),
+      'image/jpeg': (data) => data.length >= 3 && data.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex')),
+      'image/gif': (data) => data.length >= 6 && ['GIF87a', 'GIF89a'].includes(data.subarray(0, 6).toString('ascii')),
+      'image/webp': (data) => data.length >= 12 && data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP',
+    };
+    if (!Buffer.isBuffer(image) || !Object.hasOwn(signatures, type) || !signatures[type](image)) {
+      return res.status(400).json({ message: 'Image must be a PNG, JPEG, GIF, or WebP file matching its content type' });
     }
 
     const bucket = process.env.MINIO_BUCKET;
@@ -64,22 +69,9 @@ exports.createUrls = async (req, res, next) => {
       throw err;
     }
 
-    const prefix = Date.now();
-    const urls = [];
-
-    for (let i = 0; i < parsedCount; i++) {
-      // objectName uses tradeId as folder prefix to group a trade's pictures
-      const objectName = `${tradeId}/${prefix}-${i}`;
-      try {
-        const uploadUrl = toGatewayUrl(await minioPublicClient.presignedPutObject(bucket, objectName, 3600));
-        urls.push({ uploadUrl, objectName });
-      } catch (err) {
-        err.message = `Failed to presign upload URL for "${bucket}/${objectName}": ${err.message}`;
-        throw err;
-      }
-    }
-
-    return res.status(200).json({ urls });
+    const objectName = `${req.ownedTrade.id}/${randomUUID()}`;
+    await minioClient.putObject(bucket, objectName, image, image.length, { 'Content-Type': type });
+    return res.status(201).json({ objectName });
   } catch (err) {
     next(err);
   }
@@ -110,7 +102,11 @@ exports.getUrls = async (req, res, next) => {
     const urls = await Promise.all(
       objectNames.map(async (name) => {
         try {
-          const viewUrl = toGatewayUrl(await minioPublicClient.presignedGetObject(bucket, name, 3600));
+          // Legacy objects may have attacker-controlled metadata; never serve active content.
+          const viewUrl = toGatewayUrl(await minioPublicClient.presignedGetObject(bucket, name, 3600, {
+            'response-content-type': 'image/png',
+            'response-content-disposition': 'inline',
+          }));
           return { objectName: name, viewUrl };
         } catch (err) {
           err.message = `Failed to presign view URL for "${bucket}/${name}": ${err.message}`;
@@ -128,7 +124,10 @@ exports.getUrls = async (req, res, next) => {
 exports.deleteObject = async (req, res, next) => {
   try {
     const { objectName } = req.body;
-    if (!objectName) return res.status(400).json({ message: 'objectName is required' });
+    const prefix = `${req.ownedTrade.id}/`;
+    if (typeof objectName !== 'string' || !objectName.startsWith(prefix) || objectName.length === prefix.length) {
+      return res.status(400).json({ message: 'objectName must belong to this trade' });
+    }
 
     await minioClient.removeObject(process.env.MINIO_BUCKET, objectName);
     return res.status(204).send();

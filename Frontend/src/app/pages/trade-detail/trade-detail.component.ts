@@ -111,17 +111,18 @@ export class TradeDetailComponent implements OnInit {
     input.value = '';
     this.uploading = true;
 
-    this.imageService.getUploadUrls(this.trade!.id, files.length).pipe(
-      switchMap(({ urls }) =>
-        forkJoin(files.map((file, i) => this.imageService.uploadFile(urls[i].uploadUrl, file)))
-      ),
+    this.error = '';
+    forkJoin(files.map((file) => this.imageService.uploadFile(this.trade!.id, file))).pipe(
       switchMap(() => this.imageService.getViewUrls(this.trade!.id)),
     ).subscribe({
       next: ({ urls }) => {
         this.pictures = urls;
         this.uploading = false;
       },
-      error: () => { this.uploading = false; },
+      error: (err) => {
+        this.error = err.error?.message ?? 'Failed to upload images';
+        this.uploading = false;
+      },
     });
   }
 

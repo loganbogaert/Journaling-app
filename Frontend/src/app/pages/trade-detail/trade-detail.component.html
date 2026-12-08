@@ -61,7 +61,7 @@
       <button class="btn-secondary" (click)="fileInput.click()" [disabled]="uploading">
         {{ uploading ? 'Uploading…' : '↑ Upload from desktop' }}
       </button>
-      <input #fileInput type="file" accept="image/*" multiple hidden (change)="onFilesSelected($event)" />
+      <input #fileInput type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden (change)="onFilesSelected($event)" />
     </div>
 
     <div class="gallery-grid" *ngIf="pictures.length > 0; else emptyGallery">

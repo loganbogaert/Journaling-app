@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, from } from 'rxjs';
+import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../utils/constants';
 
 export interface ImageEntry {
@@ -8,21 +8,9 @@ export interface ImageEntry {
   viewUrl: string;
 }
 
-export interface PresignedUploadEntry {
-  uploadUrl: string;
-  objectName: string;
-}
-
 @Injectable({ providedIn: 'root' })
 export class ImageService {
   constructor(private http: HttpClient) {}
-
-  getUploadUrls(tradeId: number, count: number): Observable<{ urls: PresignedUploadEntry[] }> {
-    return this.http.post<{ urls: PresignedUploadEntry[] }>(
-      `${API_BASE_URL}/trades/${tradeId}/pictures/presigned-urls`,
-      { count },
-    );
-  }
 
   getViewUrls(tradeId: number): Observable<{ urls: ImageEntry[] }> {
     return this.http.get<{ urls: ImageEntry[] }>(
@@ -30,16 +18,11 @@ export class ImageService {
     );
   }
 
-  // Uses fetch to bypass Angular auth interceptor — presigned URL carries auth in query string
-  uploadFile(presignedUrl: string, file: File): Observable<void> {
-    return from(
-      fetch(presignedUrl, {
-        method: 'PUT',
-        body: file,
-        headers: { 'Content-Type': file.type || 'application/octet-stream' },
-      }).then((res) => {
-        if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
-      }),
+  uploadFile(tradeId: number, file: File): Observable<{ objectName: string }> {
+    return this.http.post<{ objectName: string }>(
+      `${API_BASE_URL}/trades/${tradeId}/pictures/upload`,
+      file,
+      { headers: { 'Content-Type': file.type || 'application/octet-stream' } },
     );
   }
 
